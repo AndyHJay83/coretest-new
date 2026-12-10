@@ -1,0 +1,942 @@
+/*
+ * UI redesign (branch ui-redesign)
+ * 1. PERFORM: one header bar (Home, word count, Reset, Save) so nothing floats over the list or the filter panel.
+ * 2. OMEGA: compact panel that fits the bottom half without scrolling.
+ * 3. Workflow Builder: one page scroll, search, category tabs, tile grid, steps tray at the bottom.
+ * Loaded after styles.css; overrides use !important only where older rules (some injected by script.js) need it.
+ */
+
+:root {
+    --rd-green: #1B5E20;
+    --rd-green-soft: #e6f1e6;
+    --rd-ink: #1c1c1c;
+    --rd-muted: #5b6158;
+    --rd-line: #cfd3cc;
+    --rd-panel: #f2f3f1;
+    --rd-safe-top: env(safe-area-inset-top, 0px);
+    --rd-safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* ---------- 1. PERFORM header bar ---------- */
+
+body.perform-view .pwa-header-spacer {
+    display: none !important;
+}
+body.perform-view::before {
+    content: '';
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: calc(var(--rd-safe-top) + 60px);
+    background: #fff;
+    border-bottom: 1px solid #e3e5e1;
+    z-index: 998;
+    pointer-events: none;
+}
+body.perform-view #workflowExecution {
+    padding-top: calc(var(--rd-safe-top) + 88px) !important;
+    padding-bottom: calc(var(--rd-safe-bottom) + 8px) !important;
+}
+body.perform-view .perform-home-button {
+    top: calc(var(--rd-safe-top) + 6px) !important;
+    left: 8px !important;
+    width: 48px !important;
+    height: 48px !important;
+    padding: 0 !important;
+    border-radius: 10px !important;
+    box-shadow: none !important;
+}
+body.perform-view .export-button {
+    top: calc(var(--rd-safe-top) + 6px) !important;
+    right: 8px !important;
+    width: 48px !important;
+    height: 48px !important;
+}
+body.perform-view .reset-workflow-button {
+    top: calc(var(--rd-safe-top) + 6px) !important;
+    bottom: auto !important;
+    right: 64px !important;
+    left: auto !important;
+    width: 48px !important;
+    min-width: 48px !important;
+    height: 48px !important;
+    border-radius: 10px !important;
+    background: #fff !important;
+    color: var(--rd-green) !important;
+    border: 1px solid var(--rd-line) !important;
+    box-shadow: none !important;
+    font-size: 24px !important;
+    z-index: 1001 !important;
+}
+body.perform-view .word-count-display {
+    top: calc(var(--rd-safe-top) + 16px) !important;
+    bottom: auto !important;
+    left: 66px !important;
+    right: 120px !important;
+    transform: none !important;
+    background: transparent !important;
+    color: var(--rd-ink) !important;
+    padding: 0 !important;
+    border-radius: 0 !important;
+    font-size: 20px !important;
+    text-align: left !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    z-index: 999 !important;
+}
+body.perform-view .word-count-display::after {
+    content: ' words';
+    font-size: 14px;
+    font-weight: normal;
+    color: var(--rd-muted);
+}
+body.perform-view .matching-shape-positions-display {
+    top: calc(var(--rd-safe-top) + 61px) !important;
+    bottom: auto !important;
+    left: 0 !important;
+    right: 0 !important;
+    transform: none !important;
+    max-width: none !important;
+    border-radius: 0 !important;
+    background: var(--rd-panel) !important;
+    color: #3d433a !important;
+    font-size: 11px !important;
+    padding: 5px 10px !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    text-align: center;
+    z-index: 998 !important;
+}
+
+/* ---------- 2. OMEGA panel ---------- */
+
+#featureArea.omega-active {
+    padding: 8px !important;
+    background: var(--rd-panel) !important;
+}
+#shapeFeature.omega-v2 {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    min-height: 0 !important;
+}
+#shapeFeature.omega-v2 .shape-display {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 10px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+}
+#shapeFeature.omega-v2 .omega-top-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+#shapeFeature.omega-v2 .feature-title {
+    margin: 0 !important;
+    padding: 0 !important;
+    font-size: 15px !important;
+    font-weight: bold !important;
+    color: var(--rd-green) !important;
+    flex: 0 0 auto !important;
+    width: auto !important;
+    text-align: left !important;
+    background: none !important;
+    border: none !important;
+}
+#shapeFeature.omega-v2 .position-display {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex !important;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin: 0 !important;
+    padding: 0 !important;
+    font-size: 13px !important;
+    background: none !important;
+    border: none !important;
+}
+#shapeFeature.omega-v2 .position-display::-webkit-scrollbar {
+    display: none;
+}
+#shapeFeature.omega-v2 .omega-chip {
+    height: 32px;
+    padding: 0 10px;
+    border-radius: 16px;
+    background: var(--rd-green);
+    color: #fff;
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+    flex-shrink: 0;
+    font-weight: bold;
+    box-sizing: border-box;
+}
+#shapeFeature.omega-v2 .omega-chip--next {
+    background: transparent;
+    border: 1px dashed #9aa396;
+    color: var(--rd-muted);
+    font-weight: normal;
+}
+#shapeFeature.omega-v2 .omega-backspace-btn {
+    width: 48px !important;
+    height: 44px !important;
+    min-width: 48px !important;
+    flex-shrink: 0;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 1px solid var(--rd-line) !important;
+    border-radius: 10px !important;
+    background: #fff !important;
+    color: var(--rd-ink) !important;
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    box-shadow: none !important;
+}
+#shapeFeature.omega-v2 .category-buttons {
+    display: grid !important;
+    gap: 6px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    flex-wrap: nowrap !important;
+}
+#shapeFeature.omega-v2 .shape-btn {
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 92px !important;
+    margin: 0 !important;
+    padding: 4px !important;
+    border: none !important;
+    border-radius: 12px !important;
+    background: var(--rd-green) !important;
+    color: #fff !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 6px !important;
+    font-size: 12px !important;
+    font-weight: bold !important;
+    text-transform: uppercase;
+    box-shadow: none !important;
+    -webkit-tap-highlight-color: transparent;
+}
+#shapeFeature.omega-v2 .shape-btn:active {
+    background: #2e7d32 !important;
+    transform: scale(0.97);
+}
+#shapeFeature.omega-v2 .omega-shape-icon {
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+}
+#shapeFeature.omega-v2 .omega-shape-label {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+#shapeFeature.omega-v2.omega-lex-open .shape-btn {
+    height: 56px !important;
+    gap: 2px !important;
+    font-size: 10px !important;
+}
+#shapeFeature.omega-v2.omega-lex-open .omega-shape-icon {
+    width: 22px;
+    height: 22px;
+}
+#shapeFeature.omega-v2 .omega-lex-row {
+    display: block !important;
+    margin: 0 !important;
+}
+#shapeFeature.omega-v2 .omega-toggle-row {
+    display: flex;
+    gap: 8px;
+}
+#shapeFeature.omega-v2 .omega-lex-btn,
+#shapeFeature.omega-v2 .omega-obvious-btn {
+    flex: 1 1 0 !important;
+    width: auto !important;
+    min-width: 0 !important;
+    height: 46px !important;
+    margin: 0 !important;
+    padding: 0 8px !important;
+    border: 1px solid var(--rd-green) !important;
+    border-radius: 10px !important;
+    background: #fff !important;
+    color: var(--rd-green) !important;
+    font-size: 15px !important;
+    font-weight: bold !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 10px !important;
+    font-family: inherit !important;
+    box-shadow: none !important;
+    text-transform: none !important;
+}
+#shapeFeature.omega-v2 .omega-lex-btn.active {
+    background: var(--rd-green) !important;
+    color: #fff !important;
+}
+#shapeFeature.omega-v2 .omega-switch {
+    width: 40px;
+    height: 24px;
+    border-radius: 12px;
+    background: #b9bfb5;
+    position: relative;
+    display: inline-block;
+    flex-shrink: 0;
+    transition: background 0.15s;
+}
+#shapeFeature.omega-v2 .omega-switch::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 18px;
+    height: 18px;
+    border-radius: 9px;
+    background: #fff;
+    transition: left 0.15s;
+}
+#shapeFeature.omega-v2 .omega-obvious-btn.is-on .omega-switch {
+    background: var(--rd-green);
+}
+#shapeFeature.omega-v2 .omega-obvious-btn.is-on .omega-switch::after {
+    left: 19px;
+}
+#shapeFeature.omega-v2 .omega-lex-compact {
+    display: block;
+    margin-top: 6px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--rd-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+#shapeFeature.omega-v2.omega-lex-open .omega-lex-compact {
+    display: none;
+}
+#shapeFeature.omega-v2 .omega-lex-panel {
+    margin-top: 8px;
+    padding: 8px;
+    background: #fff;
+    border: 1px solid #d6d9d3;
+    border-radius: 12px;
+}
+#shapeFeature.omega-v2 .omega-lex-meta {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+    font-size: 14px;
+}
+#shapeFeature.omega-v2 .omega-lex-meta > span:first-child {
+    white-space: nowrap;
+}
+#shapeFeature.omega-v2 .omega-lex-letters {
+    min-width: 0;
+    font-size: 12px;
+    color: #3d433a;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+#shapeFeature.omega-v2 .omega-lex-inputs {
+    display: flex;
+    gap: 6px;
+}
+#shapeFeature.omega-v2 .omega-lex-inputs input {
+    flex: 1 1 auto !important;
+    width: auto !important;
+    margin: 0 !important;
+    min-width: 0;
+    height: 44px;
+    box-sizing: border-box;
+    padding: 0 10px;
+    font-size: 16px;
+    border: 1px solid var(--rd-line);
+    border-radius: 10px;
+    text-transform: uppercase;
+}
+#shapeFeature.omega-v2 .omega-lex-inputs button {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    min-width: 0 !important;
+    height: 44px !important;
+    margin: 0 !important;
+    padding: 0 10px !important;
+    border: 1px solid var(--rd-line) !important;
+    border-radius: 10px !important;
+    background: #fff !important;
+    color: var(--rd-ink) !important;
+    font-size: 13px !important;
+    font-weight: bold !important;
+    font-family: inherit !important;
+    box-shadow: none !important;
+    text-transform: none !important;
+}
+#shapeFeature.omega-v2 .omega-voice-row {
+    margin: 0 !important;
+}
+#shapeFeature.omega-v2 .omega-actions {
+    display: grid !important;
+    grid-template-columns: 1fr 2fr;
+    gap: 8px;
+    margin: 0 !important;
+}
+#shapeFeature.omega-v2 .omega-actions .skip-button,
+#shapeFeature.omega-v2 .omega-actions .omega-submit-btn {
+    width: 100% !important;
+    height: 52px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border-radius: 12px !important;
+    font-size: 16px !important;
+    font-weight: bold !important;
+    box-shadow: none !important;
+}
+#shapeFeature.omega-v2 .omega-actions .skip-button {
+    background: #fff !important;
+    color: var(--rd-ink) !important;
+    border: 1px solid var(--rd-line) !important;
+}
+#shapeFeature.omega-v2 .omega-actions .omega-submit-btn {
+    background: var(--rd-green) !important;
+    color: #fff !important;
+    border: none !important;
+    font-size: 17px !important;
+}
+
+/* ---------- 3. Workflow Builder ---------- */
+
+#workflowCreation {
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+}
+#workflowCreation[style*="display: none"] {
+    display: none !important;
+}
+#workflowCreation .workflow-creation {
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    height: auto !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    -webkit-overflow-scrolling: touch;
+    padding: 0 !important;
+    gap: 0 !important;
+    background: var(--rd-panel);
+}
+#workflowCreation .workflow-creation > * {
+    flex: 0 0 auto !important;
+}
+/* Room at the end of the page so the last filters scroll clear of the steps tray */
+#workflowCreation .workflow-creation::after {
+    content: '';
+    display: block;
+    flex: 0 0 auto;
+    height: calc(var(--rd-safe-bottom) + 150px);
+}
+/* Builder buttons: undo the app-wide button look (green fill, 120px minimum, capitals, lift on hover) */
+#workflowCreation .wb-tab,
+#workflowCreation .wb-tray-edit,
+#workflowCreation .wb-search-clear,
+#workflowCreation .workflow-builder-home-btn,
+#workflowCreation .cancel-button,
+#workflowCreation .save-workflow-button,
+#workflowCreation .toggle-saved-workflows,
+#workflowCreation #availableFeatures .info-button,
+.wb-sheet .wb-step-btn,
+.wb-sheet .wb-sheet-done {
+    min-width: 0 !important;
+    text-transform: none !important;
+    box-shadow: none !important;
+    transform: none !important;
+    margin: 0 !important;
+}
+#workflowCreation .workflow-builder-actions {
+    position: sticky !important;
+    top: 0;
+    z-index: 300 !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    padding: calc(var(--rd-safe-top) + 6px) 10px 6px !important;
+    gap: 10px !important;
+}
+#workflowCreation .workflow-builder-actions-left,
+#workflowCreation .workflow-builder-actions-right {
+    flex-direction: row !important;
+    align-items: center !important;
+    margin: 0 !important;
+}
+#workflowCreation .wb-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 18px;
+    font-weight: bold;
+    color: var(--rd-ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+#workflowCreation #workflowBuilderBackButton {
+    display: none !important;
+}
+#workflowCreation .workflow-builder-home-btn,
+#workflowCreation .cancel-button {
+    min-height: 44px !important;
+    height: 44px !important;
+    padding: 0 14px !important;
+    border-radius: 10px !important;
+    font-size: 14px !important;
+}
+#workflowCreation .workflow-builder-form-wrap {
+    padding: 12px 12px 0 !important;
+    align-items: stretch !important;
+}
+#workflowCreation .workflow-builder-title {
+    display: none !important;
+}
+#workflowCreation .workflow-name-section.workflow-name-section-centred {
+    width: 100% !important;
+    max-width: none !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+    margin: 0 !important;
+}
+#workflowCreation .workflow-name-section.workflow-name-section-centred .workflow-name-input {
+    flex: 1 1 auto !important;
+    margin: 0 !important;
+    width: auto !important;
+    min-width: 0 !important;
+    height: 48px !important;
+    text-align: left !important;
+    padding: 0 12px !important;
+    border: 1px solid var(--rd-line) !important;
+    border-radius: 10px !important;
+}
+#workflowCreation .workflow-name-section.workflow-name-section-centred .save-workflow-button,
+#workflowCreation .workflow-name-section.workflow-name-section-centred .toggle-saved-workflows {
+    width: auto !important;
+    flex: 0 0 auto !important;
+    height: 48px !important;
+    padding: 0 14px !important;
+    border-radius: 10px !important;
+    font-size: 14px !important;
+    font-weight: bold !important;
+}
+#workflowCreation .workflow-name-section.workflow-name-section-centred .save-workflow-button {
+    background: var(--rd-green) !important;
+}
+#workflowCreation .workflow-name-section.workflow-name-section-centred .toggle-saved-workflows {
+    background: #fff !important;
+    color: var(--rd-ink) !important;
+    border: 1px solid var(--rd-line) !important;
+}
+#workflowCreation .workflow-content {
+    display: block !important;
+    height: auto !important;
+    min-height: 0 !important;
+    padding: 0 12px !important;
+}
+#workflowCreation .available-features {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    background: none !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+#workflowCreation .available-features > h3,
+#workflowCreation .scroll-indicator-container,
+#workflowCreation .scroll-indicator {
+    display: none !important;
+}
+#workflowCreation .wb-search {
+    position: relative;
+    margin-top: 10px;
+}
+#workflowCreation .wb-search svg {
+    position: absolute;
+    left: 12px;
+    top: 12px;
+    pointer-events: none;
+}
+#workflowCreation .wb-search input {
+    width: 100%;
+    height: 44px;
+    box-sizing: border-box;
+    padding: 0 40px 0 40px;
+    border: 1px solid var(--rd-line);
+    border-radius: 10px;
+    font-size: 16px;
+    background: #fff;
+}
+#workflowCreation .wb-search-clear {
+    position: absolute;
+    right: 2px;
+    top: 0;
+    width: 44px;
+    height: 44px;
+    padding: 0 !important;
+    border: none !important;
+    background: none !important;
+    color: var(--rd-muted) !important;
+    font-size: 22px !important;
+    display: none;
+}
+#workflowCreation .wb-search.has-text .wb-search-clear {
+    display: block;
+}
+#workflowCreation .wb-tabs {
+    display: flex;
+    gap: 8px;
+    margin: 10px -12px 0;
+    padding: 0 12px 2px;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+#workflowCreation .wb-tabs::-webkit-scrollbar {
+    display: none;
+}
+#workflowCreation .wb-tab {
+    flex-shrink: 0;
+    height: 40px;
+    padding: 0 14px !important;
+    border-radius: 20px !important;
+    border: 1px solid var(--rd-line) !important;
+    background: #fff !important;
+    color: var(--rd-ink) !important;
+    font-size: 14px !important;
+    font-weight: bold;
+    font-family: inherit;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+#workflowCreation .wb-tab .wb-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 5px;
+    background: var(--rd-green);
+}
+#workflowCreation .wb-tab.is-active {
+    background: var(--rd-ink) !important;
+    color: #fff !important;
+    border-color: var(--rd-ink) !important;
+}
+#workflowCreation .wb-empty {
+    grid-column: 1 / -1;
+    padding: 24px 8px;
+    text-align: center;
+    color: var(--rd-muted);
+    font-size: 15px;
+}
+#workflowCreation #availableFeatures {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+    overflow: visible !important;
+    height: auto !important;
+    max-height: none !important;
+    padding: 12px 0 0 !important;
+    align-content: start !important;
+}
+#workflowCreation #availableFeatures .feature-group {
+    position: relative !important;
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    min-width: 0;
+}
+#workflowCreation #availableFeatures .feature-group.wb-mode-group {
+    display: none !important;
+}
+#workflowCreation #availableFeatures .feature-group[data-builder-hidden="true"],
+#workflowCreation #availableFeatures .feature-group[data-main-page-hidden="true"] {
+    display: none !important;
+}
+#workflowCreation #availableFeatures .feature-button {
+    width: 100% !important;
+    min-height: 56px !important;
+    height: 56px !important;
+    margin: 0 !important;
+    padding: 0 34px 0 12px !important;
+    border-radius: 12px !important;
+    font-size: 13px !important;
+    font-weight: bold !important;
+    text-align: left !important;
+    line-height: 1.15 !important;
+    overflow: hidden;
+    box-shadow: none !important;
+    transform: none !important;
+}
+#workflowCreation #availableFeatures .feature-group.is-selected .feature-button {
+    outline: 3px solid #0f3d13 !important;
+    outline-offset: -3px;
+    padding-left: 40px !important;
+}
+#workflowCreation #availableFeatures .feature-group.is-selected::before {
+    content: attr(data-step);
+    position: absolute;
+    left: 8px;
+    top: 16px;
+    width: 24px;
+    height: 24px;
+    border-radius: 12px;
+    background: #fff;
+    color: var(--rd-green);
+    font-size: 13px;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 2;
+    pointer-events: none;
+}
+#workflowCreation #availableFeatures .info-button {
+    position: absolute !important;
+    top: 0 !important;
+    right: 0 !important;
+    width: 34px !important;
+    height: 34px !important;
+    min-width: 34px !important;
+    min-height: 34px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border-radius: 0 12px 0 12px !important;
+    background: transparent !important;
+    color: rgba(255, 255, 255, 0.85) !important;
+    font-size: 14px !important;
+    z-index: 3;
+}
+
+/* Steps tray (the Selected list, pinned to the bottom) */
+#workflowCreation .selected-features {
+    position: fixed !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    top: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 10px 12px calc(var(--rd-safe-bottom) + 12px) !important;
+    border-radius: 0 !important;
+    border: none !important;
+    border-top: 1px solid #d6d9d3 !important;
+    background: #fff !important;
+    box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.08) !important;
+    z-index: 400 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 8px !important;
+}
+#workflowCreation .selected-features > h3 {
+    display: none !important;
+}
+#workflowCreation .wb-tray-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+#workflowCreation .wb-tray-count {
+    font-size: 14px;
+    font-weight: bold;
+    color: var(--rd-ink);
+}
+#workflowCreation .wb-tray-edit {
+    height: 40px;
+    padding: 0 12px !important;
+    border: 1px solid var(--rd-line) !important;
+    border-radius: 10px !important;
+    background: #fff !important;
+    color: var(--rd-green) !important;
+    font-size: 14px !important;
+    font-weight: bold;
+    font-family: inherit;
+}
+#workflowCreation #selectedFeaturesList {
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    gap: 6px !important;
+    min-height: 36px !important;
+    padding: 0 !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    counter-reset: wbstep;
+    scrollbar-width: none;
+}
+#workflowCreation #selectedFeaturesList::-webkit-scrollbar {
+    display: none;
+}
+#workflowCreation #selectedFeaturesList:empty::after {
+    content: 'Tap filters above to add steps';
+    padding: 8px 0 !important;
+    font-style: normal !important;
+    text-align: left !important;
+}
+#workflowCreation #selectedFeaturesList .selected-feature-item {
+    counter-increment: wbstep;
+    flex-shrink: 0 !important;
+    min-height: 36px !important;
+    height: 36px !important;
+    padding: 0 12px !important;
+    margin: 0 !important;
+    border-radius: 18px !important;
+    background: var(--rd-green) !important;
+    color: #fff !important;
+    font-size: 13px !important;
+    font-weight: bold !important;
+    white-space: nowrap;
+    width: auto !important;
+    gap: 6px;
+    box-shadow: none !important;
+}
+#workflowCreation #selectedFeaturesList .selected-feature-item::before {
+    content: counter(wbstep) !important;
+    position: static !important;
+    inset: auto !important;
+    opacity: 1 !important;
+    background: none !important;
+    z-index: auto !important;
+    transition: none !important;
+}
+
+/* Steps sheet */
+.wb-sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(20, 24, 20, 0.45);
+    z-index: 2000;
+}
+.wb-sheet {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    max-height: 75dvh;
+    box-sizing: border-box;
+    padding: 10px 12px calc(var(--rd-safe-bottom) + 16px);
+    background: #f7f8f6;
+    border-radius: 18px 18px 0 0;
+    z-index: 2001;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    font-family: Arial, Helvetica, sans-serif;
+    color: var(--rd-ink);
+}
+.wb-sheet-grip {
+    width: 44px;
+    height: 5px;
+    border-radius: 3px;
+    background: var(--rd-line);
+    align-self: center;
+}
+.wb-sheet-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+.wb-sheet-head h2 {
+    margin: 0;
+    font-size: 18px;
+}
+.wb-sheet-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow-y: auto;
+    min-height: 0;
+}
+.wb-step-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 56px;
+    padding: 0 4px 0 10px;
+    background: #fff;
+    border: 1px solid #e3e5e1;
+    border-radius: 12px;
+}
+.wb-step-num {
+    width: 28px;
+    height: 28px;
+    border-radius: 14px;
+    background: var(--rd-green);
+    color: #fff;
+    font-size: 14px;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+.wb-step-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 15px;
+    font-weight: bold;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.wb-sheet .wb-step-btn {
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    border: none !important;
+    border-radius: 10px !important;
+    background: none !important;
+    color: var(--rd-ink) !important;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 !important;
+}
+.wb-sheet .wb-step-btn:disabled {
+    opacity: 0.25;
+}
+.wb-sheet .wb-step-btn--remove {
+    color: #c62828 !important;
+}
+.wb-sheet-empty {
+    padding: 16px;
+    text-align: center;
+    color: var(--rd-muted);
+}
+.wb-sheet .wb-sheet-done {
+    height: 52px;
+    border: none !important;
+    border-radius: 12px !important;
+    background: var(--rd-green) !important;
+    color: #fff !important;
+    font-size: 17px;
+    font-weight: bold;
+    font-family: inherit;
+    flex-shrink: 0;
+}
+
+/* T9 steps keep their orange so two LENGTH steps can be told apart */
+#workflowCreation #selectedFeaturesList .selected-feature-item.t9-selected-feature {
+    background: #E65100 !important;
+}

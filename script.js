@@ -97,7 +97,7 @@ function computeNumerologyDates(numerologyNum, difference) {
 }
 
 // Version constant - increment .1 for each push update, major version when specified
-const APP_VERSION = '12.1';
+const APP_VERSION = '12.2';
 
 // Store T9 1 LIE (L4) data for "B" feature
 let t9OneLieBlankIndex = null;  // Position of BLANK (0-3)
@@ -5789,6 +5789,7 @@ async function executeWorkflow(steps) {
             // Clear feature area; show active feature first, then shared BIRTHDAY results container underneath for numerology
             let birthdayResultsElStep = document.getElementById('birthdayResults');
             featureArea.innerHTML = '';
+            featureArea.classList.toggle('omega-active', step.feature === 'omega' || step.feature === 'shape');
             featureArea.appendChild(featureElement);
             const isBirthdayStep = (step.feature === 'numerology');
             if (isBirthdayStep) {
@@ -5900,6 +5901,7 @@ async function executeWorkflow(steps) {
         }
         
         workflowRunRecord.finishedAt = new Date().toISOString();
+        if (featureArea) featureArea.classList.remove('omega-active');
         workflowRunRecord.planAtEnd = workflowSteps.map((s) => s.feature);
         workflowRunRecord.finalWordCount = Array.isArray(currentFilteredWords) ? currentFilteredWords.length : 0;
         if (workflowRunRecord.planAtEnd.some((f) => f === 'new')) {
@@ -6487,14 +6489,39 @@ function createShapeFeature() {
     return div;
 }
 
+/** OMEGA button labels (shorter where the internal name is long). */
+const OMEGA_SHAPE_LABELS = { WavyLines: 'Waves' };
+/** Line icons for the ESP shapes; other shape sets show their name only. */
+const OMEGA_SHAPE_ICONS = {
+    Circle: '<circle cx="17" cy="17" r="12"/>',
+    Cross: '<path d="M17 4v26M4 17h26"/>',
+    WavyLines: '<path d="M5 8c4-3 8 3 12 0s8 3 12 0M5 17c4-3 8 3 12 0s8 3 12 0M5 26c4-3 8 3 12 0s8 3 12 0"/>',
+    Square: '<rect x="6" y="6" width="22" height="22"/>',
+    Star: '<path d="M17 3.5l3.9 9.2 9.9.8-7.5 6.5 2.3 9.7L17 24.5l-8.6 5.2 2.3-9.7-7.5-6.5 9.9-.8z"/>'
+};
+function omegaShapeLabel(shape) {
+    return OMEGA_SHAPE_LABELS[shape] || String(shape || '');
+}
+function omegaEscapeHtml(s) {
+    return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
 function updateOmegaSequenceDisplay() {
     const el = document.querySelector('#shapeFeature .position-display');
     if (!el) return;
-    if (omegaSelections.length === 0) {
-        el.textContent = 'Tap shapes to build sequence, then SUBMIT';
-    } else {
-        el.textContent = omegaSelections.length + ' shape(s): ' + omegaSelections.join(' → ');
-    }
+    const chips = omegaSelections.map((s, i) =>
+        `<span class="omega-chip">${i + 1} ${omegaEscapeHtml(omegaShapeLabel(s))}</span>`
+    );
+    chips.push(`<span class="omega-chip omega-chip--next">${omegaSelections.length + 1} ?</span>`);
+    el.innerHTML = chips.join('');
+    el.setAttribute('aria-label', omegaSelections.length
+        ? `${omegaSelections.length} shapes: ${omegaSelections.map(omegaShapeLabel).join(', ')}`
+        : 'No shapes yet');
+    el.scrollLeft = el.scrollWidth;
 }
 
 function getOmegaActiveMapping() {
@@ -6627,12 +6654,23 @@ function startOmega(callback) {
     const shapeFeature = document.getElementById('shapeFeature');
     if (!shapeFeature) return;
     const titleEl = shapeFeature.querySelector('.feature-title');
-    if (titleEl) titleEl.textContent = 'OMEGA: Short';
+    if (titleEl) titleEl.textContent = 'OMEGA';
     const positionDisplay = shapeFeature.querySelector('.position-display');
     const categoryButtons = shapeFeature.querySelector('.category-buttons');
     if (!categoryButtons) return;
     const shapeDisplay = shapeFeature.querySelector('.shape-display');
     if (!shapeDisplay) return;
+
+    // Compact layout: title, sequence chips and Backspace share the top row so everything fits the bottom half.
+    shapeFeature.classList.add('omega-v2');
+    let omegaTopRow = shapeDisplay.querySelector('.omega-top-row');
+    if (!omegaTopRow) {
+        omegaTopRow = document.createElement('div');
+        omegaTopRow.className = 'omega-top-row';
+        shapeDisplay.insertBefore(omegaTopRow, shapeDisplay.firstChild);
+    }
+    if (titleEl) omegaTopRow.appendChild(titleEl);
+    if (positionDisplay) omegaTopRow.appendChild(positionDisplay);
 
     updateOmegaSequenceDisplay();
 
@@ -6839,10 +6877,16 @@ function startOmega(callback) {
 
     const rebuildOmegaCategoryButtons = () => {
         categoryButtons.innerHTML = '';
-        Object.keys(omegaActiveMapping).forEach((shape) => {
+        const shapeKeys = Object.keys(omegaActiveMapping);
+        categoryButtons.style.gridTemplateColumns = `repeat(${Math.max(1, Math.min(5, shapeKeys.length))}, minmax(0, 1fr))`;
+        shapeKeys.forEach((shape) => {
             const btn = document.createElement('button');
             btn.className = 'shape-btn';
-            btn.textContent = shape;
+            const icon = OMEGA_SHAPE_ICONS[shape];
+            btn.innerHTML = (icon
+                ? `<svg class="omega-shape-icon" viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" aria-hidden="true">${icon}</svg>`
+                : '') + `<span class="omega-shape-label">${omegaEscapeHtml(omegaShapeLabel(shape))}</span>`;
+            btn.setAttribute('aria-label', omegaShapeLabel(shape));
             btn.type = 'button';
             btn.onclick = () => {
                 omegaSelections.push(shape);
@@ -7023,27 +7067,24 @@ function startOmega(callback) {
         lexRow.style.justifyContent = 'center';
         shapeDisplay.appendChild(lexRow);
     }
+    lexRow.removeAttribute('style');
     lexRow.innerHTML = `
-        <div style="display:flex; flex-direction:column; align-items:center; gap:6px; width:100%;">
-            <div style="display:flex; justify-content:center; width:100%; gap:8px; flex-wrap:wrap;">
-                <button type="button" id="omegaLexToggleBtn" class="secondary-btn">LEX</button>
-                <button type="button" id="omegaObviousToggleBtn" class="secondary-btn" title="Put words that match the most obvious shape for each letter first">OBVIOUS: ON</button>
-            </div>
-            <div id="omegaLexPanel" style="display:none; width:100%; max-width:560px; padding:10px; border:1px solid #ddd; border-radius:10px; background:#fafafa;">
-                <div style="font-size:26px; margin-bottom:8px;">
-                    Lexicon position: <strong id="omegaLexPositionDisplay">—</strong>
-                </div>
-                <div style="font-size:13px; margin-bottom:8px;">
-                    Possible letters: <span id="omegaLexLettersDisplay">—</span>
-                </div>
-                <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
-                    <input type="text" id="omegaLexInput" placeholder="Letter(s) or short word" maxlength="40" autocomplete="off" style="padding:8px; min-width:180px; text-transform:uppercase;">
-                    <button type="button" id="omegaLexApplyBtn" class="secondary-btn" title="Apply LEX filter">Apply LEX</button>
-                    <button type="button" id="omegaLexChatGptBtn" class="secondary-btn" title="Advanced Lex (ChatGPT-style)">ChatGPT</button>
-                </div>
-            </div>
-            <span id="omegaLexCompactLabel" style="font-size:12px;color:#444;">Lex: —</span>
+        <div class="omega-toggle-row">
+            <button type="button" id="omegaLexToggleBtn" class="omega-lex-btn">LEX</button>
+            <button type="button" id="omegaObviousToggleBtn" class="omega-obvious-btn" title="Put words that match the most obvious shape for each letter first">OBVIOUS <span class="omega-switch" aria-hidden="true"></span></button>
         </div>
+        <div id="omegaLexPanel" class="omega-lex-panel" style="display:none;">
+            <div class="omega-lex-meta">
+                <span>Lex position <strong id="omegaLexPositionDisplay">—</strong></span>
+                <span class="omega-lex-letters" id="omegaLexLettersDisplay">—</span>
+            </div>
+            <div class="omega-lex-inputs">
+                <input type="text" id="omegaLexInput" placeholder="Letter(s) or short word" maxlength="40" autocomplete="off" aria-label="Lex letters">
+                <button type="button" id="omegaLexApplyBtn" title="Apply LEX filter">Apply</button>
+                <button type="button" id="omegaLexChatGptBtn" title="Advanced Lex (ChatGPT-style)">ChatGPT</button>
+            </div>
+        </div>
+        <span id="omegaLexCompactLabel" class="omega-lex-compact">Lex: —</span>
     `;
 
     const omegaLexToggleBtn = document.getElementById('omegaLexToggleBtn');
@@ -7070,6 +7111,7 @@ function startOmega(callback) {
         omegaLexVisible = !!visible;
         if (omegaLexPanel) omegaLexPanel.style.display = omegaLexVisible ? '' : 'none';
         if (omegaLexToggleBtn) omegaLexToggleBtn.classList.toggle('active', omegaLexVisible);
+        shapeFeature.classList.toggle('omega-lex-open', omegaLexVisible);
         if (omegaLexVisible) {
             omegaLexSourceWords = Array.isArray(currentFilteredWords) ? currentFilteredWords.slice() : [];
             omegaLexLockedPosition = -1;
@@ -7089,8 +7131,9 @@ function startOmega(callback) {
         if (!omegaObviousToggleBtn) return;
         const on = !!(appSettings && appSettings.omegaObviousSort !== false);
         omegaObviousToggleBtn.style.display = omegaObviousAvailable() ? '' : 'none';
-        omegaObviousToggleBtn.textContent = on ? 'OBVIOUS: ON' : 'OBVIOUS: OFF';
-        omegaObviousToggleBtn.classList.toggle('active', on);
+        omegaObviousToggleBtn.classList.toggle('is-on', on);
+        omegaObviousToggleBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        omegaObviousToggleBtn.setAttribute('aria-label', on ? 'Obvious order on' : 'Obvious order off');
     };
     attachOmegaTap(omegaObviousToggleBtn, () => {
         appSettings.omegaObviousSort = !(appSettings && appSettings.omegaObviousSort !== false);
@@ -7257,9 +7300,12 @@ function startOmega(callback) {
         dispatchWorkflowFeatureComplete(shapeFeature, 'omega', null);
     };
     skipBtn.addEventListener('touchstart', (e) => { e.preventDefault(); skipBtn.click(); }, { passive: false });
-    actionsRow.appendChild(backspaceBtn);
-    actionsRow.appendChild(submitBtn);
+    backspaceBtn.setAttribute('aria-label', 'Backspace');
+    backspaceBtn.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 5H9l-6 7 6 7h12z"/><path d="M12 9l6 6M18 9l-6 6"/></svg>';
+    omegaTopRow.appendChild(backspaceBtn);
+    actionsRow.removeAttribute('style');
     actionsRow.appendChild(skipBtn);
+    actionsRow.appendChild(submitBtn);
 }
 
 // CALCULUS: OMEGA-style filter with digits 0-9 (word length >= digit string length + 1, same forbidden pairs)
