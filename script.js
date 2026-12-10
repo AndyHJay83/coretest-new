@@ -563,12 +563,16 @@ function scoreWordThinkability(word) {
  * @param {{word: string, score: number}[]} pairs
  * @param {(a: {word: string, score: number}, b: {word: string, score: number}) => number} [secondaryCompare]
  */
-function sortConfidenceScorePairs(pairs, secondaryCompare) {
+function sortConfidenceScorePairs(pairs, secondaryCompare, primaryCompare) {
     const sec =
         typeof secondaryCompare === 'function'
             ? secondaryCompare
             : (a, b) => String(a.word || '').localeCompare(String(b.word || ''), undefined, { sensitivity: 'base' });
     pairs.sort((a, b) => {
+        if (typeof primaryCompare === 'function') {
+            const dp = primaryCompare(a, b);
+            if (dp !== 0) return dp;
+        }
         const ds = b.score - a.score;
         if (ds !== 0) return ds;
         return sec(a, b);
@@ -607,6 +611,7 @@ async function buildConfidenceView(words, options) {
         };
     }
     const secondaryCompare = typeof opts.secondaryCompare === 'function' ? opts.secondaryCompare : null;
+    const primaryCompare = typeof opts.primaryCompare === 'function' ? opts.primaryCompare : null;
     const useDatamuse = appSettings && appSettings.confidenceDatamuse !== false;
     const useOfflineZipf = appSettings && appSettings.confidenceOfflineZipf !== false;
     const blend = clamp01(Number((appSettings && appSettings.confidenceFrequencyBlend) ?? 0));
@@ -680,7 +685,7 @@ async function buildConfidenceView(words, options) {
         }
         return { word: w, score: s };
     });
-    sortConfidenceScorePairs(scored, secondaryCompare);
+    sortConfidenceScorePairs(scored, secondaryCompare, primaryCompare);
     const rankedWords = scored.map((x) => x.word);
 
     const topN = Math.max(1, Math.min(10, parseInt((appSettings && appSettings.confidenceTopCount) || 5, 10) || 5));
@@ -2090,6 +2095,8 @@ const DEFAULT_SETTINGS = {
     omegaCustomShapes: [], // [{ name: "Shape", letters: "ABC" }, ...]
     omegaShapesCount: 0,    // 0 = until SUBMIT; N = auto-submit after N shapes
     omegaWordOrder: 'alphaFirst', // 'alphaFirst' | 'alphaLex'
+    /** OBVIOUS toggle in OMEGA: re-order results so words matching the most obvious ESP shape per letter come first. */
+    omegaObviousSort: true,
     /** When ON, OMEGA shows a mic to speak up to 5 objects (between trigger words) and rebuilds shape buttons. */
     omegaVoiceInput: false,
     /** Optional; empty = use ALPHA start/end trigger words for OMEGA voice strip + end-stop. */
@@ -2208,6 +2215,102 @@ const omegaMappings = {
     }
 };
 const omegaForbiddenPairs = [['Q', 'Z'], ['J', 'Q'], ['V', 'Q']];
+
+/**
+ * OMEGA OBVIOUS sort (ESP): the shape(s) a spectator is most likely to pick for a letter, most likely first.
+ * Letters not listed are treated as "no obvious choice" (every valid shape equally likely).
+ */
+const OMEGA_ESP_OBVIOUS = {
+    A: ['Star'],
+    C: ['Circle'],
+    E: ['Cross', 'Square'],
+    F: ['Cross'],
+    H: ['Cross', 'Square'],
+    I: ['Cross'],
+    L: ['Square', 'Cross'],
+    O: ['Circle'],
+    Q: ['Circle'],
+    S: ['WavyLines'],
+    T: ['Cross'],
+    V: ['Star'],
+    W: ['Star'],
+    X: ['Cross']
+};
+/** Assumed chance of picking each listed shape: one obvious shape, or first/second of two. The rest is shared by the other valid shapes. */
+const OMEGA_OBVIOUS_WEIGHTS = { 1: [0.7], 2: [0.55, 0.3] };
+const OMEGA_ESP_SHAPE_NAMES = new Set(['Circle', 'Cross', 'WavyLines', 'Square', 'Star']);
+
+/** True when the mapping has at least one ESP shape, so the obvious list means something. */
+function omegaObviousAppliesToMapping(mapping) {
+    return !!mapping && Object.keys(mapping).some((k) => OMEGA_ESP_SHAPE_NAMES.has(k));
+}
+
+/** Per-letter table: letter -> { shapeName: probability } over the shapes in this mapping that contain the letter. */
+function buildOmegaObviousProbTable(mapping) {
+    const table = {};
+    const keys = Object.keys(mapping || {});
+    for (let c = 65; c <= 90; c++) {
+        const L = String.fromCharCode(c);
+        const valid = keys.filter((k) => String(mapping[k] || '').toUpperCase().includes(L));
+        if (!valid.length) continue;
+        const listed = (OMEGA_ESP_OBVIOUS[L] || []).filter((s) => valid.includes(s));
+        const weights = {};
+        if (!listed.length) {
+            valid.forEach((s) => { weights[s] = 1; });
+        } else {
+            const w = OMEGA_OBVIOUS_WEIGHTS[Math.min(2, listed.length)] || OMEGA_OBVIOUS_WEIGHTS[1];
+            let used = 0;
+            listed.forEach((s, i) => { weights[s] = w[i] != null ? w[i] : 0; used += weights[s]; });
+            const others = valid.filter((s) => !listed.includes(s));
+            const rest = Math.max(0, 1 - used);
+            others.forEach((s) => { weights[s] = rest / others.length; });
+        }
+        const total = Object.values(weights).reduce((a, b) => a + b, 0) || 1;
+        const probs = {};
+        Object.keys(weights).forEach((s) => { probs[s] = weights[s] / total; });
+        table[L] = probs;
+    }
+    return table;
+}
+
+/**
+ * Re-order words so the ones that fit the spectator's most obvious shape choices come first.
+ * Nothing is removed. Ties keep the order given by tieCompare (or the incoming order).
+ */
+/** Returns word -> log-likelihood that this spectator, thinking of that word, taps these shapes (higher = more obvious). */
+function makeOmegaObviousScorer(selections, mapping) {
+    const table = buildOmegaObviousProbTable(mapping);
+    const cache = new Map();
+    return (word) => {
+        const key = String(word || '');
+        if (cache.has(key)) return cache.get(key);
+        const w = key.toUpperCase();
+        let s = 0;
+        for (let i = 0; i < selections.length && i < w.length; i++) {
+            const p = table[w[i]] && table[w[i]][selections[i]];
+            s += Math.log(p > 0 ? p : 1e-6);
+        }
+        cache.set(key, s);
+        return s;
+    };
+}
+
+function sortWordsByOmegaObvious(words, selections, mapping, tieCompare) {
+    const list = Array.isArray(words) ? words.slice() : [];
+    if (!selections || !selections.length || !omegaObviousAppliesToMapping(mapping)) return list;
+    const scoreOf = makeOmegaObviousScorer(selections, mapping);
+    const decorated = list.map((word, idx) => ({ word, idx, score: scoreOf(word) }));
+    decorated.sort((a, b) => {
+        if (b.score !== a.score) return b.score - a.score;
+        if (typeof tieCompare === 'function') {
+            const t = tieCompare(a.word, b.word);
+            if (t !== 0) return t;
+        }
+        return a.idx - b.idx;
+    });
+    return decorated.map((d) => d.word);
+}
+
 let omegaSelections = [];
 let omegaActiveMapping = {};
 
@@ -6494,6 +6597,33 @@ function startOmega(callback) {
     const omegaTrace = [];
     let omegaVoiceResolvedKeys = null;
 
+    // Words in play when OMEGA opened: Backspace re-filters from here, and OBVIOUS OFF restores this order.
+    const omegaBaseWords = Array.isArray(currentFilteredWords) ? currentFilteredWords.slice() : [];
+    const omegaBaseIndex = new Map(omegaBaseWords.map((w, i) => [w, i]));
+    const omegaByBaseOrder = (a, b) => {
+        const ia = omegaBaseIndex.has(a) ? omegaBaseIndex.get(a) : Number.MAX_SAFE_INTEGER;
+        const ib = omegaBaseIndex.has(b) ? omegaBaseIndex.get(b) : Number.MAX_SAFE_INTEGER;
+        return ia - ib;
+    };
+    const omegaObviousAvailable = () => omegaObviousAppliesToMapping(omegaActiveMapping);
+    /** Set once the OBVIOUS button exists; updates its label and hides it for non-ESP shape sets. */
+    let refreshOmegaObviousToggle = () => {};
+    const omegaObviousOn = () => !!(appSettings && appSettings.omegaObviousSort !== false)
+        && omegaObviousAvailable()
+        && omegaSelections.length > 0;
+    /** Order a filtered list for OMEGA: obvious-match first when OBVIOUS is ON, otherwise the original list order. */
+    const orderOmegaWords = (words) => {
+        const arr = Array.isArray(words) ? words.slice() : [];
+        if (omegaObviousOn()) return sortWordsByOmegaObvious(arr, omegaSelections, omegaActiveMapping, omegaByBaseOrder);
+        return arr.sort(omegaByBaseOrder);
+    };
+    /** For the confidence layer: OBVIOUS score decides first, confidence only orders words that tie. */
+    const omegaConfidencePrimaryCompare = () => {
+        if (!omegaObviousOn()) return null;
+        const scoreOf = makeOmegaObviousScorer(omegaSelections, omegaActiveMapping);
+        return (a, b) => scoreOf(b.word) - scoreOf(a.word);
+    };
+
     const shapeFeature = document.getElementById('shapeFeature');
     if (!shapeFeature) return;
     const titleEl = shapeFeature.querySelector('.feature-title');
@@ -6530,15 +6660,16 @@ function startOmega(callback) {
                 ...omegaUserInputExtras()
             }
         };
-        callback(filtered);
+        callback(orderOmegaWords(filtered));
         shapeFeature.classList.add('completed');
         dispatchWorkflowFeatureComplete(shapeFeature, 'omega', null);
     };
 
     // Incremental filtering: each tap/backspace narrows the wordlist immediately,
     // but does not complete the step (completion still happens on SUBMIT/SKIP/auto-submit).
-    const omegaIncrementalFilter = () => {
-        const filtered = applyOmegaFilter(currentFilteredWords, omegaSelections);
+    const omegaIncrementalFilter = (fromBase) => {
+        const source = fromBase ? omegaBaseWords : currentFilteredWords;
+        const filtered = orderOmegaWords(applyOmegaFilter(source, omegaSelections));
         omegaLexSourceWords = Array.isArray(filtered) ? filtered.slice() : [];
         omegaTrace.push({
             action: 'INCREMENT',
@@ -6553,6 +6684,8 @@ function startOmega(callback) {
         callback(filtered);
         if (omegaLexVisible) {
             refreshOmegaLexMeta();
+            void renderOmegaResultsByLexState(filtered).catch((e) => console.warn('OMEGA results render', e));
+        } else if (appSettings && appSettings.confidenceLayerEnabled) {
             void renderOmegaResultsByLexState(filtered).catch((e) => console.warn('OMEGA results render', e));
         }
     };
@@ -6569,24 +6702,25 @@ function startOmega(callback) {
         const modeRaw = (appSettings && appSettings.omegaWordOrder) || 'alphaFirst';
         return modeRaw === 'alphaLex' ? 'alphaLex' : 'alphaFirst';
     };
+    /** Word-order setting (Alphabetical by First Letter / by Lexicon Letter) as a compare function. */
+    const omegaWordOrderCompare = (a, b) => {
+        const alpha = String(a || '').localeCompare(String(b || ''), undefined, { sensitivity: 'base' });
+        if (getOmegaWordOrderMode() !== 'alphaLex') return alpha;
+        const pos = omegaLexLockedPosition >= 0 ? omegaLexLockedPosition : omegaLexPosition;
+        if (pos < 0) return alpha;
+        const au = String(a || '').toUpperCase();
+        const bu = String(b || '').toUpperCase();
+        const aLex = pos < au.length ? au[pos] : '{';
+        const bLex = pos < bu.length ? bu[pos] : '{';
+        if (aLex !== bLex) return aLex.localeCompare(bLex);
+        return au.localeCompare(bu);
+    };
     const sortOmegaWordsForDisplay = (words) => {
         const arr = Array.isArray(words) ? words.slice() : [];
-        const mode = getOmegaWordOrderMode();
-        if (mode !== 'alphaLex') {
-            return arr.sort((a, b) => String(a || '').localeCompare(String(b || ''), undefined, { sensitivity: 'base' }));
+        if (omegaObviousOn()) {
+            return sortWordsByOmegaObvious(arr, omegaSelections, omegaActiveMapping, omegaWordOrderCompare);
         }
-        const pos = omegaLexLockedPosition >= 0 ? omegaLexLockedPosition : omegaLexPosition;
-        if (pos < 0) {
-            return arr.sort((a, b) => String(a || '').localeCompare(String(b || ''), undefined, { sensitivity: 'base' }));
-        }
-        return arr.sort((a, b) => {
-            const au = String(a || '').toUpperCase();
-            const bu = String(b || '').toUpperCase();
-            const aLex = pos < au.length ? au[pos] : '{';
-            const bLex = pos < bu.length ? bu[pos] : '{';
-            if (aLex !== bLex) return aLex.localeCompare(bLex);
-            return au.localeCompare(bu);
-        });
+        return arr.sort(omegaWordOrderCompare);
     };
     /** Tie-break for confidence sort: honour OMEGA word-order setting among equal thinkability scores. */
     const makeOmegaConfidenceSecondaryCompare = () => {
@@ -6614,10 +6748,15 @@ function startOmega(callback) {
         const resultsContainer = document.getElementById('results');
         if (!resultsContainer) return;
 
+        const myRenderVersion = ++displayResultsRenderVersion;
         let cv = null;
         let safeWords;
         if (appSettings && appSettings.confidenceLayerEnabled) {
-            cv = await buildConfidenceView(words, { secondaryCompare: makeOmegaConfidenceSecondaryCompare() });
+            cv = await buildConfidenceView(words, {
+                secondaryCompare: makeOmegaConfidenceSecondaryCompare(),
+                primaryCompare: omegaConfidencePrimaryCompare()
+            });
+            if (myRenderVersion !== displayResultsRenderVersion) return;
             safeWords = cv.rankedWords;
         } else {
             safeWords = sortOmegaWordsForDisplay(words);
@@ -6630,7 +6769,10 @@ function startOmega(callback) {
         const pos = omegaLexLockedPosition >= 0 ? omegaLexLockedPosition : omegaLexPosition;
         if (pos < 0) {
             if (appSettings && appSettings.confidenceLayerEnabled) {
-                await displayResults(words, { confidenceSecondaryCompare: makeOmegaConfidenceSecondaryCompare() });
+                await displayResults(words, {
+                    confidenceSecondaryCompare: makeOmegaConfidenceSecondaryCompare(),
+                    confidencePrimaryCompare: omegaConfidencePrimaryCompare()
+                });
             } else {
                 await displayResults(sortOmegaWordsForDisplay(words));
             }
@@ -6666,9 +6808,12 @@ function startOmega(callback) {
         if (omegaLexVisible) {
             await renderOmegaLexHighlightedResults(words);
         } else if (appSettings && appSettings.confidenceLayerEnabled) {
-            await displayResults(words, { confidenceSecondaryCompare: makeOmegaConfidenceSecondaryCompare() });
+            await displayResults(words, {
+                confidenceSecondaryCompare: makeOmegaConfidenceSecondaryCompare(),
+                confidencePrimaryCompare: omegaConfidencePrimaryCompare()
+            });
         } else {
-            await displayResults(sortOmegaWordsForDisplay(words));
+            await displayResults(orderOmegaWords(words));
         }
     };
 
@@ -6768,6 +6913,7 @@ function startOmega(callback) {
             mapping: { ...omegaActiveMapping }
         });
         if (statusEl) statusEl.textContent = `Buttons: ${orderedKeys.join(', ')}`;
+        refreshOmegaObviousToggle();
         omegaIncrementalFilter();
     };
 
@@ -6881,6 +7027,7 @@ function startOmega(callback) {
         <div style="display:flex; flex-direction:column; align-items:center; gap:6px; width:100%;">
             <div style="display:flex; justify-content:center; width:100%; gap:8px; flex-wrap:wrap;">
                 <button type="button" id="omegaLexToggleBtn" class="secondary-btn">LEX</button>
+                <button type="button" id="omegaObviousToggleBtn" class="secondary-btn" title="Put words that match the most obvious shape for each letter first">OBVIOUS: ON</button>
             </div>
             <div id="omegaLexPanel" style="display:none; width:100%; max-width:560px; padding:10px; border:1px solid #ddd; border-radius:10px; background:#fafafa;">
                 <div style="font-size:26px; margin-bottom:8px;">
@@ -6935,6 +7082,31 @@ function startOmega(callback) {
     };
 
     attachOmegaTap(omegaLexToggleBtn, () => setOmegaLexVisible(!omegaLexVisible));
+
+    // OBVIOUS toggle: re-order the words in play straight away (nothing is added or removed).
+    const omegaObviousToggleBtn = document.getElementById('omegaObviousToggleBtn');
+    refreshOmegaObviousToggle = () => {
+        if (!omegaObviousToggleBtn) return;
+        const on = !!(appSettings && appSettings.omegaObviousSort !== false);
+        omegaObviousToggleBtn.style.display = omegaObviousAvailable() ? '' : 'none';
+        omegaObviousToggleBtn.textContent = on ? 'OBVIOUS: ON' : 'OBVIOUS: OFF';
+        omegaObviousToggleBtn.classList.toggle('active', on);
+    };
+    attachOmegaTap(omegaObviousToggleBtn, () => {
+        appSettings.omegaObviousSort = !(appSettings && appSettings.omegaObviousSort !== false);
+        saveAppSettings();
+        refreshOmegaObviousToggle();
+        omegaTrace.push({ action: 'OBVIOUS_TOGGLE', on: appSettings.omegaObviousSort, shapes: omegaSelections.slice() });
+        const reordered = orderOmegaWords(currentFilteredWords);
+        currentFilteredWords = reordered;
+        omegaLexSourceWords = orderOmegaWords(omegaLexSourceWords);
+        if (omegaLexVisible || (appSettings && appSettings.confidenceLayerEnabled)) {
+            void renderOmegaResultsByLexState(reordered).catch((e) => console.warn('OMEGA results render', e));
+        } else {
+            void displayResults(reordered);
+        }
+    });
+    refreshOmegaObviousToggle();
     const openOmegaAdvancedLexiconFakeGpt = () => {
         const src = (omegaLexVisible ? omegaLexSourceWords : currentFilteredWords).slice();
         let reqIdx = omegaLexLockedPosition >= 0 ? omegaLexLockedPosition : omegaLexPosition;
@@ -6952,6 +7124,7 @@ function startOmega(callback) {
                     clue,
                     wordsOut: Array.isArray(filtered) ? filtered.length : 0
                 });
+                filtered = orderOmegaWords(filtered);
                 callback(filtered);
                 omegaLexSourceWords = Array.isArray(filtered) ? filtered.slice() : [];
                 refreshOmegaLexMeta();
@@ -6981,10 +7154,10 @@ function startOmega(callback) {
             return false;
         }
         const letterSet = new Set(letters.split(''));
-        const filtered = (Array.isArray(omegaLexSourceWords) ? omegaLexSourceWords : []).filter((w) => {
+        const filtered = orderOmegaWords((Array.isArray(omegaLexSourceWords) ? omegaLexSourceWords : []).filter((w) => {
             const up = String(w || '').toUpperCase();
             return up.length > pos && letterSet.has(up[pos]);
-        });
+        }));
         omegaTrace.push({
             action: 'LEX_APPLY',
             shapes: omegaSelections.slice(),
@@ -7026,7 +7199,7 @@ function startOmega(callback) {
             omegaSelections.pop();
             updateOmegaSequenceDisplay();
             omegaTrace.push({ action: 'BACKSPACE', shapes: omegaSelections.slice() });
-            omegaIncrementalFilter();
+            omegaIncrementalFilter(true);
         }
     };
     backspaceBtn.addEventListener('touchstart', (e) => { e.preventDefault(); backspaceBtn.click(); }, { passive: false });
@@ -7056,7 +7229,7 @@ function startOmega(callback) {
                 ...omegaUserInputExtras()
             }
         };
-        callback(filtered);
+        callback(orderOmegaWords(filtered));
         shapeFeature.classList.add('completed');
         dispatchWorkflowFeatureComplete(shapeFeature, 'omega', null);
     };
@@ -19676,7 +19849,8 @@ async function displayResults(words, displayOpts) {
     const exactHighlightSet = new Set(scrabble1ExactMatchSet);
     const getDisplayWord = (word) => (engineDisplayMap && engineDisplayMap.get(word)) || word;
     const confidenceView = await buildConfidenceView(words, {
-        secondaryCompare: opts.confidenceSecondaryCompare
+        secondaryCompare: opts.confidenceSecondaryCompare,
+        primaryCompare: opts.confidencePrimaryCompare
     });
     if (renderVersion !== displayResultsRenderVersion) return;
     // Clear only after async confidence work so stale renders can't blank newer output.
