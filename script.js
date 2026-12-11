@@ -7250,24 +7250,29 @@ function startOmega(callback) {
     submitBtn.className = 'omega-submit-btn';
     submitBtn.textContent = 'SUBMIT';
     submitBtn.type = 'button';
-    submitBtn.onclick = () => {
+    const finishOmega = (exactLength) => {
         stopOmegaVoiceSpeechIfAny(true);
         if (omegaSelections.length === 0) {
             alert('Add at least one shape to the sequence, then SUBMIT.');
             return;
         }
-        const filtered = applyOmegaFilter(currentFilteredWords, omegaSelections);
+        let filtered = applyOmegaFilter(currentFilteredWords, omegaSelections);
+        if (exactLength) {
+            filtered = filtered.filter(word => String(word || '').length === omegaSelections.length);
+        }
         omegaTrace.push({
-            action: 'SUBMIT',
+            action: exactLength ? 'SUBMIT_EXACT' : 'SUBMIT',
             shapes: omegaSelections.slice(),
+            exactLength: !!exactLength,
             wordsOut: Array.isArray(filtered) ? filtered.length : null
         });
         pendingWorkflowStepPayload = {
             feature: 'omega',
-            userInputSummary: `Shapes: ${omegaSelections.join(' → ')}`,
+            userInputSummary: `Shapes: ${omegaSelections.join(' → ')}${exactLength ? ` · exact ${omegaSelections.length} letters` : ''}`,
             userInput: {
                 mode,
                 shapes: omegaSelections.slice(),
+                exactLength: !!exactLength,
                 trace: omegaTrace.slice(),
                 ...omegaUserInputExtras()
             }
@@ -7276,7 +7281,15 @@ function startOmega(callback) {
         shapeFeature.classList.add('completed');
         dispatchWorkflowFeatureComplete(shapeFeature, 'omega', null);
     };
+    submitBtn.onclick = () => finishOmega(false);
     submitBtn.addEventListener('touchstart', (e) => { e.preventDefault(); submitBtn.click(); }, { passive: false });
+    const submitExactBtn = document.createElement('button');
+    submitExactBtn.className = 'omega-submit-exact-btn';
+    submitExactBtn.type = 'button';
+    submitExactBtn.setAttribute('aria-label', 'Submit exact length');
+    submitExactBtn.innerHTML = 'SUBMIT<br>EXACT';
+    submitExactBtn.onclick = () => finishOmega(true);
+    submitExactBtn.addEventListener('touchstart', (e) => { e.preventDefault(); submitExactBtn.click(); }, { passive: false });
     const skipBtn = document.createElement('button');
     skipBtn.className = 'skip-button';
     skipBtn.textContent = 'SKIP';
@@ -7305,6 +7318,7 @@ function startOmega(callback) {
     omegaTopRow.appendChild(backspaceBtn);
     actionsRow.removeAttribute('style');
     actionsRow.appendChild(skipBtn);
+    actionsRow.appendChild(submitExactBtn);
     actionsRow.appendChild(submitBtn);
 }
 

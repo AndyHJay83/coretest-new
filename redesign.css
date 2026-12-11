@@ -37,6 +37,11 @@ body.perform-view::before {
 body.perform-view #workflowExecution {
     padding-top: calc(var(--rd-safe-top) + 88px) !important;
     padding-bottom: calc(var(--rd-safe-bottom) + 8px) !important;
+    overflow: hidden !important;
+}
+body.perform-view .workflow-execution {
+    height: 100%;
+    min-height: 0;
 }
 body.perform-view .perform-home-button {
     top: calc(var(--rd-safe-top) + 6px) !important;
@@ -394,12 +399,17 @@ body.perform-view .matching-shape-positions-display {
 }
 #shapeFeature.omega-v2 .omega-actions {
     display: grid !important;
-    grid-template-columns: 1fr 2fr;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
     margin: 0 !important;
+    position: sticky;
+    bottom: 0;
+    padding: 8px 0 calc(var(--rd-safe-bottom) + 2px);
+    background: var(--rd-panel);
 }
 #shapeFeature.omega-v2 .omega-actions .skip-button,
-#shapeFeature.omega-v2 .omega-actions .omega-submit-btn {
+#shapeFeature.omega-v2 .omega-actions .omega-submit-btn,
+#shapeFeature.omega-v2 .omega-actions .omega-submit-exact-btn {
     width: 100% !important;
     height: 52px !important;
     margin: 0 !important;
@@ -419,6 +429,13 @@ body.perform-view .matching-shape-positions-display {
     color: #fff !important;
     border: none !important;
     font-size: 17px !important;
+}
+#shapeFeature.omega-v2 .omega-actions .omega-submit-exact-btn {
+    background: #fff !important;
+    color: var(--rd-green) !important;
+    border: 1px solid var(--rd-green) !important;
+    line-height: 1.05;
+    font-size: 13px !important;
 }
 
 /* ---------- 3. Workflow Builder ---------- */
