@@ -8,11 +8,12 @@
 html, body {
     height: 100%;
     width: 100%;
+    background: #fff;
 }
 
 body {
     font-family: Arial, sans-serif;
-    background-color: #f0f0f0;
+    background-color: #fff;
     min-height: 100dvh;
     /* Top safe-area is handled by the dedicated header spacer on mobile/PWA */
     padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
@@ -73,7 +74,7 @@ body {
         justify-content: center;
         min-height: calc(env(safe-area-inset-top) + 26px);
         padding-top: env(safe-area-inset-top);
-        background: #f0f0f0;
+        background: #fff;
         flex-shrink: 0;
         border-bottom: 1px solid #e0e0e0;
     }
@@ -89,7 +90,7 @@ body {
         justify-content: center;
         min-height: calc(env(safe-area-inset-top) + 26px);
         padding-top: env(safe-area-inset-top);
-        background: #f0f0f0;
+        background: #fff;
         border-bottom: 1px solid #e0e0e0;
         flex-shrink: 0;
     }
