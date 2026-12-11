@@ -43,6 +43,22 @@ body.perform-view .workflow-execution {
     height: 100%;
     min-height: 0;
 }
+/* Use the display space for content, not decorative cards or a permanent 50/50 split. */
+body.perform-view .results-container,
+body.perform-view .feature-area {
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #fff !important;
+}
+body.perform-view .results-container {
+    flex: 1 1 0 !important;
+    max-height: none !important;
+}
+body.perform-view .feature-area {
+    flex: 1 1 0 !important;
+}
 body.perform-view .perform-home-button {
     top: calc(var(--rd-safe-top) + 6px) !important;
     left: 8px !important;
@@ -124,7 +140,7 @@ body.perform-view .matching-shape-positions-display {
 
 #featureArea.omega-active {
     padding: 8px !important;
-    background: var(--rd-panel) !important;
+    background: #fff !important;
 }
 #shapeFeature.omega-v2 {
     margin: 0 !important;
@@ -222,7 +238,7 @@ body.perform-view .matching-shape-positions-display {
 #shapeFeature.omega-v2 .shape-btn {
     width: 100% !important;
     min-width: 0 !important;
-    height: 92px !important;
+    height: 80px !important;
     margin: 0 !important;
     padding: 4px !important;
     border: none !important;
@@ -277,7 +293,7 @@ body.perform-view .matching-shape-positions-display {
     flex: 1 1 0 !important;
     width: auto !important;
     min-width: 0 !important;
-    height: 46px !important;
+    height: 42px !important;
     margin: 0 !important;
     padding: 0 8px !important;
     border: 1px solid var(--rd-green) !important;
@@ -409,13 +425,13 @@ body.perform-view .matching-shape-positions-display {
     position: sticky;
     bottom: 0;
     padding: 8px 0 calc(var(--rd-safe-bottom) + 2px);
-    background: var(--rd-panel);
+    background: #fff;
 }
 #shapeFeature.omega-v2 .omega-actions .skip-button,
 #shapeFeature.omega-v2 .omega-actions .omega-submit-btn,
 #shapeFeature.omega-v2 .omega-actions .omega-submit-exact-btn {
     width: 100% !important;
-    height: 52px !important;
+    height: 48px !important;
     margin: 0 !important;
     padding: 0 !important;
     border-radius: 12px !important;

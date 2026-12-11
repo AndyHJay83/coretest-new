@@ -5354,19 +5354,21 @@ async function executeWorkflow(steps) {
             }
         }
 
-        // Set up the layout: results and feature area share space so Hydra label fits in 100% height
+        // Results and the active tool intentionally share the screen equally.
+        // Their styling is edge-to-edge so neither half wastes space in an inset card.
         resultsContainer.style.flex = '1 1 0';
         resultsContainer.style.minHeight = '0';
+        resultsContainer.style.maxHeight = '';
         resultsContainer.style.overflowY = 'auto';
-        resultsContainer.style.padding = '20px';
+        resultsContainer.style.padding = '8px 12px';
         resultsContainer.style.backgroundColor = '#fff';
-        resultsContainer.style.borderBottom = '1px solid #ddd';
+        resultsContainer.style.borderBottom = '0';
         
         featureArea.style.flex = '1 1 0';
         featureArea.style.minHeight = '0';
         featureArea.style.overflowY = 'auto';
-        featureArea.style.padding = '20px';
-        featureArea.style.backgroundColor = '#f5f5f5';
+        featureArea.style.padding = '8px 12px';
+        featureArea.style.backgroundColor = '#fff';
         
         // Clear any existing content in the feature area; BIRTHDAY results will sit under the active feature
         const birthdayResultsEl = document.getElementById('birthdayResults');
@@ -5789,7 +5791,8 @@ async function executeWorkflow(steps) {
             // Clear feature area; show active feature first, then shared BIRTHDAY results container underneath for numerology
             let birthdayResultsElStep = document.getElementById('birthdayResults');
             featureArea.innerHTML = '';
-            featureArea.classList.toggle('omega-active', step.feature === 'omega' || step.feature === 'shape');
+            const isOmegaStep = step.feature === 'omega' || step.feature === 'shape';
+            featureArea.classList.toggle('omega-active', isOmegaStep);
             featureArea.appendChild(featureElement);
             const isBirthdayStep = (step.feature === 'numerology');
             if (isBirthdayStep) {
