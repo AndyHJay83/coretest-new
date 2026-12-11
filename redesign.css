@@ -448,6 +448,7 @@ body.perform-view .matching-shape-positions-display {
     display: flex !important;
     flex-direction: column !important;
     overflow: hidden !important;
+    background: #fff !important;
 }
 #workflowCreation[style*="display: none"] {
     display: none !important;
@@ -461,7 +462,20 @@ body.perform-view .matching-shape-positions-display {
     -webkit-overflow-scrolling: touch;
     padding: 0 !important;
     gap: 0 !important;
-    background: var(--rd-panel);
+    background: #fff;
+}
+
+/* The builder owns its safe-area padding in its sticky action bar, so it can
+   occupy the complete viewport instead of being inset inside the app shell. */
+@media (max-width: 768px), (display-mode: standalone) {
+    #workflowCreation {
+        top: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        left: 0 !important;
+        height: 100dvh !important;
+        min-height: 100dvh !important;
+    }
 }
 #workflowCreation .workflow-creation > * {
     flex: 0 0 auto !important;
