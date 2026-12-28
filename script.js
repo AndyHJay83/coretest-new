@@ -23874,21 +23874,21 @@ function initSettingsUI() {
         if (!obviousSettings) return;
         obviousSettings.replaceChildren();
         const preferences = appSettings.omegaObviousPreferences || OMEGA_ESP_OBVIOUS;
-        for (const letter of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') {
+        for (const shape of obviousShapes) {
             const row = document.createElement('div');
-            row.style.cssText = 'display:flex;align-items:center;gap:8px;margin:6px 0;max-width:520px';
+            row.style.cssText = 'display:flex;align-items:center;gap:8px;margin:8px 0;max-width:520px';
             const label = document.createElement('strong');
-            label.textContent = letter; label.style.width = '24px'; row.appendChild(label);
+            label.textContent = omegaShapeLabel(shape); label.style.cssText = 'width:90px;flex-shrink:0'; row.appendChild(label);
             for (let rank = 0; rank < 2; rank++) {
-                const select = document.createElement('select');
-                select.dataset.letter = letter; select.dataset.rank = String(rank);
-                select.setAttribute('aria-label', `${letter} ${rank === 0 ? 'first' : 'second'} choice`);
-                select.style.cssText = 'flex:1;min-width:0';
-                const none = document.createElement('option'); none.value = ''; none.textContent = rank ? 'No second choice' : 'No preference'; select.appendChild(none);
-                obviousShapes.forEach(shape => { const option = document.createElement('option'); option.value = shape; option.textContent = omegaShapeLabel(shape); select.appendChild(option); });
-                select.value = (preferences[letter] || [])[rank] || '';
-                select.addEventListener('change', () => { if (obviousStatus) obviousStatus.textContent = ''; });
-                row.appendChild(select);
+                const input = document.createElement('input');
+                input.type = 'text'; input.maxLength = 26;
+                input.dataset.shape = shape; input.dataset.rank = String(rank);
+                input.placeholder = rank ? 'Second' : 'First';
+                input.setAttribute('aria-label', `${omegaShapeLabel(shape)} ${rank ? 'second' : 'first'} choice letters`);
+                input.style.cssText = 'flex:1;min-width:0;text-transform:uppercase';
+                input.value = Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ').filter(letter => (preferences[letter] || [])[rank] === shape).join('');
+                input.addEventListener('input', () => { input.value = input.value.toUpperCase().replace(/[^A-Z]/g, ''); if (obviousStatus) obviousStatus.textContent = ''; });
+                row.appendChild(input);
             }
             obviousSettings.appendChild(row);
         }
@@ -23896,12 +23896,14 @@ function initSettingsUI() {
     const obviousSave = document.getElementById('omegaObviousSave');
     if (obviousSave) obviousSave.addEventListener('click', () => {
         const preferences = {};
+        const inputs = Array.from(obviousSettings.querySelectorAll('input'));
         for (const letter of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') {
-            const choices = Array.from(obviousSettings.querySelectorAll('select')).filter(s => s.dataset.letter === letter).map(s => s.value);
-            if ((!choices[0] && choices[1]) || (choices[0] && choices[0] === choices[1])) {
-                obviousStatus.textContent = `Check ${letter}: choose a first shape and a different second shape.`; return;
+            const first = inputs.filter(i => i.dataset.rank === '0' && i.value.includes(letter)).map(i => i.dataset.shape);
+            const second = inputs.filter(i => i.dataset.rank === '1' && i.value.includes(letter)).map(i => i.dataset.shape);
+            if (first.length > 1 || second.length > 1 || (second.length && (!first.length || first[0] === second[0]))) {
+                obviousStatus.textContent = `Check ${letter}: use one first choice and an optional different second choice.`; return;
             }
-            if (choices[0]) preferences[letter] = choices.filter(Boolean);
+            if (first.length) preferences[letter] = first.concat(second);
         }
         appSettings.omegaObviousPreferences = preferences;
         saveAppSettings(); obviousStatus.textContent = 'Saved on this device.';
