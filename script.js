@@ -6537,7 +6537,7 @@ function getOmegaActiveMapping() {
                 .map(s => [(s.name || '').trim(), (s.letters || '').toUpperCase().replace(/[^A-Z]/g, '')])
         );
     }
-    return omegaMappings[mode] || omegaMappings.esp;
+    return { ...(omegaMappings[mode] || omegaMappings.esp), ...((appSettings.omegaLetterOverrides || {})[mode] || {}) };
 }
 
 function updateOmegaEfficiencySubtitle() {
@@ -6546,7 +6546,7 @@ function updateOmegaEfficiencySubtitle() {
     el.textContent = 'Loading…';
     const modeSelect = document.getElementById('omegaModeSelect');
     const mode = (modeSelect && modeSelect.value) || (appSettings && appSettings.omegaMode) || 'esp';
-    const mapping = mode === 'custom' ? getOmegaActiveMapping() : (omegaMappings[mode] || omegaMappings.esp);
+    const mapping = getOmegaActiveMapping();
     const keys = Object.keys(mapping);
     loadWordsForEfficiency()
         .then(words => {
@@ -6621,7 +6621,7 @@ function startOmega(callback) {
     stopOmegaVoiceSpeechIfAny(true);
     const modeSelect = document.getElementById('omegaModeSelect');
     const mode = (modeSelect && modeSelect.value) || (appSettings && appSettings.omegaMode) || 'esp';
-    const baseMap = mode === 'custom' ? getOmegaActiveMapping() : (omegaMappings[mode] || omegaMappings.esp);
+    const baseMap = getOmegaActiveMapping();
     omegaActiveMapping = baseMap && typeof baseMap === 'object' ? { ...baseMap } : {};
     omegaSelections = [];
     const omegaTrace = [];
@@ -10356,7 +10356,7 @@ function getAlphaSpeechRecognitionConstructor() {
 function buildOmegaVoiceCatalogFromAppSettings() {
     const out = {};
     Object.keys(omegaMappings).forEach((modeKey) => {
-        const map = omegaMappings[modeKey];
+        const map = { ...omegaMappings[modeKey], ...((appSettings.omegaLetterOverrides || {})[modeKey] || {}) };
         if (!map || typeof map !== 'object') return;
         Object.keys(map).forEach((shapeKey) => {
             const letters = map[shapeKey];
@@ -23866,6 +23866,44 @@ function initSettingsUI() {
     const omegaCustomShapeList = document.getElementById('omegaCustomShapeList');
     const omegaCustomAddShapeBtn = document.getElementById('omegaCustomAddShapeBtn');
 
+    const omegaLettersList = document.getElementById('omegaLettersList');
+    const omegaLettersSave = document.getElementById('omegaLettersSave');
+    const omegaLettersStatus = document.getElementById('omegaLettersStatus');
+    function renderOmegaLetters() {
+        if (!omegaLettersList) return;
+        omegaLettersList.replaceChildren();
+        const mapping = getOmegaActiveMapping();
+        Object.entries(mapping).forEach(([shape, letters]) => {
+            const row = document.createElement('label');
+            row.style.cssText = 'display:flex;align-items:center;gap:10px;margin:8px 0;max-width:520px';
+            const name = document.createElement('span');
+            name.style.cssText = 'width:100px;flex-shrink:0';
+            name.textContent = omegaShapeLabel(shape);
+            const input = document.createElement('input');
+            input.type = 'text'; input.value = letters; input.maxLength = 26;
+            input.dataset.shape = shape;
+            input.setAttribute('aria-label', `${omegaShapeLabel(shape)} letters`);
+            input.style.cssText = 'flex:1;min-width:0;text-transform:uppercase';
+            input.addEventListener('input', () => { input.value = input.value.toUpperCase().replace(/[^A-Z]/g, ''); if (omegaLettersStatus) omegaLettersStatus.textContent = ''; });
+            row.append(name, input); omegaLettersList.appendChild(row);
+        });
+        if (omegaLettersStatus) omegaLettersStatus.textContent = '';
+    }
+    if (omegaLettersSave) omegaLettersSave.addEventListener('click', () => {
+        const inputs = Array.from(omegaLettersList.querySelectorAll('input'));
+        if (!inputs.length || inputs.some(input => !input.value)) { if (omegaLettersStatus) omegaLettersStatus.textContent = 'Each shape needs at least one letter.'; return; }
+        const mode = appSettings.omegaMode || 'esp';
+        if (mode === 'custom') {
+            appSettings.omegaCustomShapes.forEach(shape => { const input = inputs.find(i => i.dataset.shape === shape.name.trim()); if (input) shape.letters = input.value; });
+        } else {
+            appSettings.omegaLetterOverrides = { ...(appSettings.omegaLetterOverrides || {}), [mode]: Object.fromEntries(inputs.map(i => [i.dataset.shape, i.value])) };
+        }
+        saveAppSettings();
+        if (omegaLettersStatus) omegaLettersStatus.textContent = 'Saved on this device.';
+        updateOmegaEfficiencySubtitle();
+    });
+    renderOmegaLetters();
+
     function syncOmegaCustomUI() {
         const mode = (appSettings && appSettings.omegaMode) || 'esp';
         if (omegaCustomFields) omegaCustomFields.style.display = mode === 'custom' ? '' : 'none';
@@ -23911,6 +23949,7 @@ function initSettingsUI() {
                 omegaCustomShapeList.appendChild(row);
             });
         }
+        renderOmegaLetters();
         updateOmegaEfficiencySubtitle();
     }
 
@@ -23921,6 +23960,7 @@ function initSettingsUI() {
             appSettings.omegaMode = omegaModeSelect.value;
             saveAppSettings();
             syncOmegaCustomUI();
+            renderOmegaLetters();
             updateOmegaEfficiencySubtitle();
         });
     }
