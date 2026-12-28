@@ -2253,7 +2253,8 @@ function buildOmegaObviousProbTable(mapping) {
         const L = String.fromCharCode(c);
         const valid = keys.filter((k) => String(mapping[k] || '').toUpperCase().includes(L));
         if (!valid.length) continue;
-        const listed = (OMEGA_ESP_OBVIOUS[L] || []).filter((s) => valid.includes(s));
+        const preferences = appSettings.omegaObviousPreferences || OMEGA_ESP_OBVIOUS;
+        const listed = (preferences[L] || []).filter((s) => valid.includes(s));
         const weights = {};
         if (!listed.length) {
             valid.forEach((s) => { weights[s] = 1; });
@@ -23865,6 +23866,52 @@ function initSettingsUI() {
     const omegaCustomGroupName = document.getElementById('omegaCustomGroupName');
     const omegaCustomShapeList = document.getElementById('omegaCustomShapeList');
     const omegaCustomAddShapeBtn = document.getElementById('omegaCustomAddShapeBtn');
+
+    const obviousSettings = document.getElementById('omegaObviousSettings');
+    const obviousStatus = document.getElementById('omegaObviousStatus');
+    const obviousShapes = ['Circle', 'Cross', 'WavyLines', 'Square', 'Star'];
+    function renderObviousSettings() {
+        if (!obviousSettings) return;
+        obviousSettings.replaceChildren();
+        const preferences = appSettings.omegaObviousPreferences || OMEGA_ESP_OBVIOUS;
+        for (const letter of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') {
+            const row = document.createElement('div');
+            row.style.cssText = 'display:flex;align-items:center;gap:8px;margin:6px 0;max-width:520px';
+            const label = document.createElement('strong');
+            label.textContent = letter; label.style.width = '24px'; row.appendChild(label);
+            for (let rank = 0; rank < 2; rank++) {
+                const select = document.createElement('select');
+                select.dataset.letter = letter; select.dataset.rank = String(rank);
+                select.setAttribute('aria-label', `${letter} ${rank === 0 ? 'first' : 'second'} choice`);
+                select.style.cssText = 'flex:1;min-width:0';
+                const none = document.createElement('option'); none.value = ''; none.textContent = rank ? 'No second choice' : 'No preference'; select.appendChild(none);
+                obviousShapes.forEach(shape => { const option = document.createElement('option'); option.value = shape; option.textContent = omegaShapeLabel(shape); select.appendChild(option); });
+                select.value = (preferences[letter] || [])[rank] || '';
+                select.addEventListener('change', () => { if (obviousStatus) obviousStatus.textContent = ''; });
+                row.appendChild(select);
+            }
+            obviousSettings.appendChild(row);
+        }
+    }
+    const obviousSave = document.getElementById('omegaObviousSave');
+    if (obviousSave) obviousSave.addEventListener('click', () => {
+        const preferences = {};
+        for (const letter of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') {
+            const choices = Array.from(obviousSettings.querySelectorAll('select')).filter(s => s.dataset.letter === letter).map(s => s.value);
+            if ((!choices[0] && choices[1]) || (choices[0] && choices[0] === choices[1])) {
+                obviousStatus.textContent = `Check ${letter}: choose a first shape and a different second shape.`; return;
+            }
+            if (choices[0]) preferences[letter] = choices.filter(Boolean);
+        }
+        appSettings.omegaObviousPreferences = preferences;
+        saveAppSettings(); obviousStatus.textContent = 'Saved on this device.';
+    });
+    const obviousReset = document.getElementById('omegaObviousReset');
+    if (obviousReset) obviousReset.addEventListener('click', () => {
+        delete appSettings.omegaObviousPreferences; saveAppSettings(); renderObviousSettings();
+        obviousStatus.textContent = 'Defaults restored on this device.';
+    });
+    renderObviousSettings();
 
     const omegaLettersList = document.getElementById('omegaLettersList');
     const omegaLettersSave = document.getElementById('omegaLettersSave');
