@@ -23874,6 +23874,17 @@ function initSettingsUI() {
         if (!obviousSettings) return;
         obviousSettings.replaceChildren();
         const preferences = appSettings.omegaObviousPreferences || OMEGA_ESP_OBVIOUS;
+        const headings = document.createElement('div');
+        headings.style.cssText = 'display:flex;align-items:center;gap:8px;margin:8px 0;max-width:520px';
+        const spacer = document.createElement('span');
+        spacer.style.cssText = 'width:90px;flex-shrink:0';
+        headings.appendChild(spacer);
+        ['First choice', 'Second choice'].forEach(text => {
+            const heading = document.createElement('span');
+            heading.style.cssText = 'flex:1;min-width:0;font-size:13px;font-weight:bold';
+            heading.textContent = text; headings.appendChild(heading);
+        });
+        obviousSettings.appendChild(headings);
         for (const shape of obviousShapes) {
             const row = document.createElement('div');
             row.style.cssText = 'display:flex;align-items:center;gap:8px;margin:8px 0;max-width:520px';
@@ -23907,11 +23918,6 @@ function initSettingsUI() {
         }
         appSettings.omegaObviousPreferences = preferences;
         saveAppSettings(); obviousStatus.textContent = 'Saved on this device.';
-    });
-    const obviousReset = document.getElementById('omegaObviousReset');
-    if (obviousReset) obviousReset.addEventListener('click', () => {
-        delete appSettings.omegaObviousPreferences; saveAppSettings(); renderObviousSettings();
-        obviousStatus.textContent = 'Defaults restored on this device.';
     });
     renderObviousSettings();
 
